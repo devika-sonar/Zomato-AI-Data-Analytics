@@ -1,26 +1,29 @@
 import os
-import numpy as np
+import json
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 import snowflake.connector
 from openai import OpenAI
-import json
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"))
 
-MODEL = "gpt-4o-mini"
+MODEL = "openai/gpt-oss-120b"
 
 FORBIDDEN_WORDS = ['drop', 'delete', 'truncate', 'alter', 'update', 'insert', 'create', 'replace', 'grant', 'revoke']
 
 EXAMPLE_QUESTIONS = [
     "Top 10 cities by GMV",
-    "Which cuisin has the most orders?",
+    "Which cuisine has the most orders?",
     "Average delivery time by city, worst first",
     "Cancel rate by payment method"
 ]
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("GROQ_API_KEY"),
+    base_url="https://api.groq.com/openai/v1",
+)
 
 SCHEMA = """
 Tables available (Snowflake). Use bare table names, no database or schema prefix.
@@ -28,7 +31,7 @@ Tables available (Snowflake). Use bare table names, no database or schema prefix
 FCT_ORDERS(order_id, order_date, customer_id, restaurant_id, city, cuisine,
            payment_method, order_status, is_delivered, sales_amount, discount,
            delivery_fee, gst, customer_rating, delivery_time_min)
-DIM_RESTAURANT(restaurant_id, restaurant_name, city, cuisine, rating, cost_for_two)
+DIM_RESTAURANTS(restaurant_id, restaurant_name, city, cuisine, rating, cost_for_two)
 DIM_CUSTOMER(customer_id, customer_name, age, age_segment, gender, city)
 MART_DAILY_CITY_REVENUNE(order_date, city, orders, cancel_rate, gmv, aov)
 MART_RESTAURANT_PERFORMANCE(restaurant_id, restaurant_name, city, cuisine,
@@ -38,7 +41,7 @@ MART_DELIVERY_SLA(city, order_hour, delivered_orders, p50_delivery_min, late_rat
  
 Note: gmv means delivered revenue. Prefer the MART_ tables when they fit the question.
 """
- 
+
 SYSTEM_PROMPT = f"""
 You are a Snowflake SQL expert. Write ONE SELECT query that answers the question.
  
@@ -50,7 +53,6 @@ Rules:
  
 {SCHEMA}
 """
- 
 
 
 @st.cache_resource
@@ -62,7 +64,7 @@ def get_connection():
         warehouse=os.getenv("SNOWFLAKE_WAREHOUSE"),
         database=os.getenv("SNOWFLAKE_DATABASE"),
         schema="MARTS",
-        role = "DBT_ROLE"
+        role="DBT_ROLE"
     )
 
 
@@ -95,6 +97,7 @@ def is_safe(sql):
 
     return True
 
+
 def run_query(sql):
     conn = get_connection()
     cursor = conn.cursor()
@@ -102,16 +105,17 @@ def run_query(sql):
 
 
 st.title("Chat with your Zomato Data")
-st.caption(f"Ask in English, {MODEL} writes the SQL, Snowflake runs it")
+st.caption(f"Ask in English, {MODEL} (Groq) writes the SQL, Snowflake runs it")
 
 with st.sidebar:
     st.header("Example Questions")
     for q in EXAMPLE_QUESTIONS:
         st.markdown(f" - {q}")
 
-question = st.text_input("Enter your question here", 
-                         placeholder="e.g. Top 10 restaurants by revenune in Banglore")
-
+question = st.text_input(
+    "Enter your question here",
+    placeholder="e.g. Top 10 restaurants by revenue in Bangalore"
+)
 
 if question:
     sql = generate_sql(question)

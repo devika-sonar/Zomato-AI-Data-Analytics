@@ -1,16 +1,20 @@
 import os
 import json
+from pathlib import Path
 import snowflake.connector
 from openai import OpenAI
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"))
 
-MODEL = "gpt-4o-mini"
+MODEL = "openai/gpt-oss-120b"
 
-SAMPLE_N = 5
+SAMPLE_N = int(os.getenv("SAMPLE_N", "5"))
 TOPICS = ["food quality", "delivery", "pricing", "service", "packaging", "other"]
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("GROQ_API_KEY"),
+    base_url="https://api.groq.com/openai/v1",
+)
 
 SYSTEM_PROMPT = f"""
 You classify customer reviews for a food delivery app.
@@ -29,6 +33,7 @@ Reply as JSON in this exact format:
     "key_issue": "<key_issue>"}}
 """
 
+
 def get_connection():
     return snowflake.connector.connect(
         user=os.getenv("SNOWFLAKE_USER"),
@@ -36,8 +41,9 @@ def get_connection():
         account=os.getenv("SNOWFLAKE_ACCOUNT"),
         warehouse=os.getenv("SNOWFLAKE_WAREHOUSE"),
         database=os.getenv("SNOWFLAKE_DATABASE"),
-        schema=os.getenv("SNOWFLAKE_SCHEMA"),
+        schema=os.getenv("SNOWFLA_SCHEMA"),
     )
+
 
 def create_output_table(cursor):
     cursor.execute("CREATE SCHEMA IF NOT EXISTS ZOMATO.AI")
@@ -53,6 +59,7 @@ def create_output_table(cursor):
         )
     """)
 
+
 def get_reviews_to_enrich(cursor):
     cursor.execute(f"""
         SELECT REVIEW_ID, COMMENT
@@ -62,6 +69,7 @@ def get_reviews_to_enrich(cursor):
     """)
     return cursor.fetchall()
 
+
 def classify_review(comment):
     response = client.chat.completions.create(
         model=MODEL,
@@ -69,14 +77,18 @@ def classify_review(comment):
         response_format={"type": "json_object"},
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": comment}
-        ]
+            {"role": "user", "content": comment},
+        ],
     )
     answer = response.choices[0].message.content
     return json.loads(answer)
 
+
 def save_results(cursor, results):
     """Insert all the enriched rows into Snowflake in one go."""
+    if not results:
+        print("No enriched reviews to save.")
+        return
     print(f"Saving {len(results)} enriched reviews to Snowflake...")
     cursor.executemany(
         """
@@ -86,42 +98,45 @@ def save_results(cursor, results):
         """,
         results,
     )
- 
+
 
 def main():
     conn = get_connection()
     cursor = conn.cursor()
-    create_output_table(cursor)
-    reviews = get_reviews_to_enrich(cursor)
+    try:
+        create_output_table(cursor)
+        reviews = get_reviews_to_enrich(cursor)
 
-    if len(reviews) == 0:
-        print("No new reviews to enrich.")
-        return
+        if len(reviews) == 0:
+            print("No new reviews to enrich.")
+            return
 
-    print(f"Enriching {len(reviews)} reviews...")
+        print(f"Enriching {len(reviews)} reviews...")
 
-    results = []
-    for review_id, comment in reviews:
-        print(f"Classifying review {review_id}: {comment}")
-        try:
-            labels = classify_review(comment)
-            print(f"Labels for review {review_id}: {labels}")
-            results.append((
-                review_id,
-                labels["sentiment_label"],
-                labels["sentiment_score"],
-                labels["topic"],
-                labels["key_issue"],
-                MODEL
-            ))
-        except Exception as e:
-            print(f"Error occurred while classifying review {review_id}: {e}")
+        results = []
+        for review_id, comment in reviews:
+            print(f"Classifying review {review_id}: {comment}")
+            try:
+                labels = classify_review(comment)
+                print(f"Labels for review {review_id}: {labels}")
+                results.append((
+                    review_id,
+                    labels["sentiment_label"],
+                    labels["sentiment_score"],
+                    labels["topic"],
+                    labels["key_issue"],
+                    MODEL,
+                ))
+            except Exception as e:
+                print(f"Error occurred while classifying review {review_id}: {e}")
 
-    save_results(cursor, results)
-    print(f"Saved {len(results)} enriched reviews to Snowflake.")
-    conn.commit()
-    cursor.close()
-    conn.close()
+        save_results(cursor, results)
+        print(f"Saved {len(results)} enriched reviews to Snowflake.")
+        conn.commit()
+    finally:
+        cursor.close()
+        conn.close()
+
 
 if __name__ == "__main__":
     main()

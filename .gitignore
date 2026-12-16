@@ -32,3 +32,4 @@ venv/
 
 # Generated outputs
 ai/review_embeddings.parquet
+ai/*.parquet
