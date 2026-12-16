@@ -20,7 +20,7 @@ CREATE OR REPLACE FILE FORMAT ZOMATO.RAW.CSV_FMT
                                             -- trailing field) NULL-fill instead of aborting
 
 -- >>> EDIT <BUCKET> <<<
--- Upload one CSV per folder:  raw/restaurants/  raw/users/  raw/food/  raw/menu/
+-- Upload one CSV per folder:  raw/restaurant/  raw/users/  raw/food/  raw/menu/
 --                             raw/orders/  raw/order_items/  raw/reviews/
 CREATE OR REPLACE STAGE ZOMATO.RAW.ZOMATO_RAW_STAGE
   STORAGE_INTEGRATION = ZOMATO_S3_INT

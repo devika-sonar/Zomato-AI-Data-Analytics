@@ -9,7 +9,7 @@ USE SCHEMA RAW;
 USE WAREHOUSE ZOMATO_WH;
 
 -- Dimensions = messy real source data -> tolerate & skip bad rows (CONTINUE).
-COPY INTO RAW.restaurants FROM @ZOMATO_RAW_STAGE/restaurants/  ON_ERROR = 'CONTINUE';
+COPY INTO RAW.restaurant  FROM @ZOMATO_RAW_STAGE/restaurant/   ON_ERROR = 'CONTINUE';
 COPY INTO RAW.users       FROM @ZOMATO_RAW_STAGE/users/        ON_ERROR = 'CONTINUE';
 COPY INTO RAW.food        FROM @ZOMATO_RAW_STAGE/food/         ON_ERROR = 'CONTINUE';
 COPY INTO RAW.menu        FROM @ZOMATO_RAW_STAGE/menu/         ON_ERROR = 'CONTINUE';
@@ -19,7 +19,7 @@ COPY INTO RAW.order_items FROM @ZOMATO_RAW_STAGE/order_items/  ON_ERROR = 'ABORT
 COPY INTO RAW.reviews     FROM @ZOMATO_RAW_STAGE/reviews/      ON_ERROR = 'ABORT_STATEMENT';
 
 -- Sanity check.
-SELECT 'restaurants' t, COUNT(*) n FROM RAW.restaurants
+SELECT 'restaurant' t, COUNT(*) n FROM RAW.restaurant
 UNION ALL SELECT 'users',       COUNT(*) FROM RAW.users
 UNION ALL SELECT 'food',        COUNT(*) FROM RAW.food
 UNION ALL SELECT 'menu',        COUNT(*) FROM RAW.menu

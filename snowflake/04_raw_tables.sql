@@ -11,7 +11,7 @@ USE SCHEMA RAW;
 
 -- restaurant.csv  (index col dropped):
 -- id,name,city,rating,rating_count,cost,cuisine,lic_no,link,address,menu
-CREATE OR REPLACE TABLE RAW.restaurants (
+CREATE OR REPLACE TABLE RAW.restaurant (
   _idx          STRING,                    -- leading index column in the CSV (ignored downstream)
   id            STRING, name        STRING, city    STRING, rating   STRING,
   rating_count  STRING, cost        STRING, cuisine STRING, lic_no   STRING,

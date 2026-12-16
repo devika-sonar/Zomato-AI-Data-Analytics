@@ -5,4 +5,4 @@ city, cuisine,
 rating, 
 rating_count, 
 cost_for_two
-from {{ ref('stg_restaurants') }}
+from {{ ref('stg_restaurant') }}

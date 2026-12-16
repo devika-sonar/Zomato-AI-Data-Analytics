@@ -12,7 +12,7 @@ models:
     columns:
       - name: order_item_id
         tests: [unique, not_null]
-  - name: stg_restaurants
+  - name: stg_restaurant
     columns:
       - name: restaurant_id
         tests: [unique, not_null]

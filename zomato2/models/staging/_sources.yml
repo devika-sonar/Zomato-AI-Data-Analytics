@@ -3,7 +3,7 @@ sources:
     database: ZOMATO
     schema: RAW
     tables:
-      - name: restaurants
+      - name: restaurant
         description: "This table contains the raw data of restaurants from Zomato."
       - name: users
         description: "This table contains the raw data of users from Zomato."

@@ -9,4 +9,4 @@ select
     try_to_number(regexp_substr(cost, '[0-9]+')) as cost_for_two,
     cuisine, 
     lic_no as license_no
-from {{ source('raw', 'restaurants') }} where try_to_number(id) is not null
+from {{ source('raw', 'restaurant') }} where try_to_number(id) is not null
